@@ -37,10 +37,22 @@ TypeScript, Node.js, Express, Socket.IO, Redis (ioredis), Kafka (kafkajs, SASL o
 
 ```bash
 npm install
-npx prisma migrate deploy   # creates the messages table (needs DATABASE_URL)
-npm start                   # nodemon + ts-node, listens on port 6969
+cp .env.example .env        # then fill in the values below
+npx prisma migrate deploy   # creates the messages table
+npm start                   # nodemon + ts-node
 ```
 
-Kafka is reached over TLS: put the broker's CA certificate in `ca.pem`.
+Settings come from environment variables, or from a `.env` file (loaded with Node's built-in `process.loadEnvFile`, Node 20.12+). The server stops with a clear error if a required one is missing.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string (Prisma) |
+| `KAFKA_BROKERS` | yes | comma-separated `host:port` list |
+| `KAFKA_USERNAME`, `KAFKA_PASSWORD` | yes | SASL/PLAIN credentials |
+| `KAFKA_CA_PATH` | no | CA certificate for the broker's TLS (default `./ca.pem`) |
+| `REDIS_HOST` | yes | Redis host |
+| `REDIS_PORT` | no | default `6379` |
+| `REDIS_USERNAME`, `REDIS_PASSWORD` | no | Redis credentials |
+| `PORT` | no | HTTP/Socket.IO port (default `6969`) |
 
 The web client lives in a separate repository.

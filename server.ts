@@ -4,16 +4,17 @@ const http = require("http");
 const server = http.createServer(app);
 const { Server } = require("socket.io");
 const Redis = require("ioredis");
+import { config } from "./service/config";
 import { createConsumer } from "./service/kafka";
 import { produceMessage } from "./service/kafka";
 
 createConsumer();
 
 const pub = new Redis({
-  host: "caching-26cf1690-chatter-box.g.aivencloud.com",
-  port: 25664,
-  username: "default",
-  password: "AVNS_vcs8bDhXE1dvcszf8qB",
+  host: config.redis.host,
+  port: config.redis.port,
+  username: config.redis.username,
+  password: config.redis.password,
 });
 const sub = pub.duplicate();
 
@@ -59,6 +60,6 @@ sub.on("message", async (channel: string, message: any) => {
   console.log("Message produced");
 });
 
-server.listen(6969, () => {
-  console.log("listening on *:6969");
+server.listen(config.port, () => {
+  console.log(`listening on *:${config.port}`);
 });

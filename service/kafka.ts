@@ -2,17 +2,18 @@ import { Kafka, Producer } from "kafkajs";
 import fs from "fs";
 import path from "path";
 import { prismaClient } from "./prisma";
+import { config } from "./config";
 const { Partitioners } = require("kafkajs");
 
 const kafka = new Kafka({
-  brokers: ["kafka-27c676a3-chatter-box.g.aivencloud.com:25677"],
+  brokers: config.kafka.brokers,
   ssl: {
-    ca: [fs.readFileSync(path.resolve("./ca.pem"), "utf-8")],
+    ca: [fs.readFileSync(path.resolve(config.kafka.caPath), "utf-8")],
   },
   sasl: {
     mechanism: "plain",
-    username: "avnadmin",
-    password: "AVNS_hk6N8oMEclO5gbNQEm_",
+    username: config.kafka.username,
+    password: config.kafka.password,
   },
 });
 
