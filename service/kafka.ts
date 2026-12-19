@@ -38,6 +38,19 @@ export async function produceMessage(message: string) {
   return true;
 }
 
+// Messages arrive as the JSON published on Redis: { msg, user }.
+export function parseChatMessage(value: string): { text: string; user: string } | null {
+  try {
+    const { msg, user } = JSON.parse(value);
+    if (msg === undefined || msg === null || typeof user !== "string") return null;
+    return { text: String(msg), user };
+  } catch {
+    return null;
+  }
+}
+
+const RETRY_AFTER_MS = 60 * 1000;
+
 export async function createConsumer() {
   const consumer = kafka.consumer({ groupId: "my-group" });
   await consumer.connect();
@@ -45,20 +58,23 @@ export async function createConsumer() {
 
   await consumer.run({
     autoCommit: true,
-    eachMessage: async ({ message }) => {
-      console.log("message: " + message.value);
+    eachMessage: async ({ message, pause }) => {
       if (!message.value) return;
+      const chat = parseChatMessage(message.value.toString());
+      if (!chat) {
+        // Retrying can't fix a malformed payload: log it and move on.
+        console.error("skipping malformed message: " + message.value.toString());
+        return;
+      }
       try {
-        await prismaClient.message.create({
-          data: {
-            text: message.value?.toString(),
-          },
-        });
+        await prismaClient.message.create({ data: chat });
       } catch (error) {
-        console.log(error);
-        setTimeout(() => {
-          consumer.resume([{ topic: "MESSAGE" }]);
-        }, 60 * 1000);
+        // Database unavailable: pause this partition and rethrow, so the offset
+        // isn't committed and the message is redelivered after the pause.
+        console.error("saving message failed, retrying in 60 s", error);
+        const resume = pause();
+        setTimeout(resume, RETRY_AFTER_MS);
+        throw error;
       }
     },
   });
